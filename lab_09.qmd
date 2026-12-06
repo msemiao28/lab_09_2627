@@ -44,7 +44,10 @@ summary_stats <- list(mean, median, sd, var)
 - [ ] For each statistic in `summary_stats`, apply the statistic to `numbers`.
 
 ::: {.solution}
-
+```{r}
+mean_vecs <- map_dbl(list_of_vectors, mean)
+summary_num <- map_dbl(summary_stats, ~ .x(numbers))
+```
 :::
 
 Next we use `pmap` to draw several plots of the penguins at once.
