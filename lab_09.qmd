@@ -40,8 +40,8 @@ numbers <- 1:10
 summary_stats <- list(mean, median, sd, var)
 ```
 
-- [ ] Calculate the mean of each vector in `list_of_vectors`.
-- [ ] For each statistic in `summary_stats`, apply the statistic to `numbers`.
+- [x] Calculate the mean of each vector in `list_of_vectors`.
+- [x] For each statistic in `summary_stats`, apply the statistic to `numbers`.
 
 ::: {.solution}
 ```{r}
@@ -61,7 +61,16 @@ variables <- c("flipper_length_mm", "bill_length_mm", "bill_depth_mm")
 - [ ] Create a vector of titles and add them to your plot.
 
 ::: {.solution}
-
+```{r}
+display_names <- c("Flipper Length (mm)", "Bill Length (mm)", "Bill Depth (mm)")
+titles <- map_chr(display_names, ~ paste0("Body Mass (g) vs. ", .x))
+plots <- pmap(list(variables, display_names, titles), function(v, d, t) {
+    ggplot(penguins, aes(x = body_mass_g, y = .data[[v]])) +
+        geom_point() +
+        labs(x = "Body Mass (g)", y = d, title = t)
+})
+walk(plots, print)
+```
 :::
 
 Finally, we replace a loop with `map`.
@@ -98,7 +107,21 @@ loop_results
 ```
 
 ::: {.solution}
+```{r}
+fit_bill_model <- function(data) {
+  model <- lm(bill_depth_mm ~ bill_length_mm, data = data)
+  tibble(
+    slope = coef(model)["bill_length_mm"],
+    intercept = coef(model)["(Intercept)"]
+  )
+}
+by_species <- split(penguins, penguins$species)
 
+list_results <- by_species |>
+  map(fit_bill_model) |>
+  list_rbind(names_to = "species")
+list_results
+```
 :::
 
 - [ ] A refactor should change how the code is organised, without changing what it does. Check that your version gives the same results as the loop. If it doesn't, why not?
@@ -115,7 +138,10 @@ The folder `data/penguins` contains the penguins data as one CSV file per specie
 - [ ] Read all of the CSV files in `data/penguins` into a single tibble, with a column recording which file each row came from. Look at what is in the folder first. (*Hint*: see *Working with Lists of Results* in the [Week 9 notes](https://soton-fds.github.io/week09.html); `set_names()` will help you keep track of which file is which.)
 
 ::: {.solution}
-
+```{r}
+all.equal(loop_results, list_results)
+all.equal(arrange(loop_results, species), list_results)
+```
 :::
 
 - [ ] Use `fit_bill_model()` from Task 1 to fit a separate line of bill depth against bill length for each file. Your code should fail. Which file causes the problem, and why?
