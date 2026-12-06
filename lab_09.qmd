@@ -127,7 +127,10 @@ list_results
 - [ ] A refactor should change how the code is organised, without changing what it does. Check that your version gives the same results as the loop. If it doesn't, why not?
 
 ::: {.solution}
-
+```{r}
+all.equal(loop_results, list_results)
+all.equal(arrange(loop_results, species), list_results)
+```
 :::
 
 ### Task 2: Many Files, and Failing Well
@@ -139,27 +142,48 @@ The folder `data/penguins` contains the penguins data as one CSV file per specie
 
 ::: {.solution}
 ```{r}
-all.equal(loop_results, list_results)
-all.equal(arrange(loop_results, species), list_results)
+files = list.files("data/penguins", pattern = "\\.csv$", full.names = TRUE)
+spec_year = files |> set_names() |> map(read_csv)
+all_specs = spec_year |> list_rbind(names_to = "source file")
+all_specs
 ```
 :::
 
 - [ ] Use `fit_bill_model()` from Task 1 to fit a separate line of bill depth against bill length for each file. Your code should fail. Which file causes the problem, and why?
 
 ::: {.solution}
+```{r}
+#| error: True
+by_file <- split(all_specs, all_specs$`source file`)
+file_fits <- by_file |> map(fit_bill_model)
 
+by_file[["data/penguins/chinstrap_2008.csv"]] |>
+    summarise(
+        n = n(),
+        missing_length = sum(is.na(bill_length_mm)),
+        missing_depth = sum(is.na(bill_depth_mm))
+    )
+```
+There are no penguins in file chinstrap_2008.csv with both bill measurements so it returns an error in lm().
 :::
 
-- [ ] Change your code so that a file that cannot be fitted no longer stops the others. Check which files failed, and combine the results for the others into a single tibble.
+- [x] Change your code so that a file that cannot be fitted no longer stops the others. Check which files failed, and combine the results for the others into a single tibble.
 
 ::: {.solution}
-
+```{r}
+fit_or_null <- possibly(fit_bill_model, otherwise = NULL)
+file_fits <- by_file |> map(fit_or_null)
+file_fits |> map_lgl(is.null)
+file_fits |>
+    compact() |>
+    list_rbind(names_to = "file")
+```
 :::
 
-- [ ] Is it reasonable simply to leave out the file that failed? What would you report alongside these results?
+- [x] Is it reasonable simply to leave out the file that failed? What would you report alongside these results?
 
 ::: {.solution}
-
+Here it is reasonable because there are actually no bill measurements so there is nothing to fit. However, there should be something saying that table is not complete because Chinstrap 2008 data is not present.
 :::
 
 The error from `lm()` above, `0 (non-NA) cases`, comes from deep inside `lm()`, and doesn't say much about what is actually wrong with the data.
@@ -167,7 +191,25 @@ The error from `lm()` above, `0 (non-NA) cases`, comes from deep inside `lm()`, 
 - [ ] Change `fit_bill_model()` so that it checks its input first, and stops with a clear error message if there are fewer than two penguins with both bill measurements. Why two?
 
 ::: {.solution}
+Need at least 2 penguins for a line with slope. 
+```{r}
+fit_bill_model <- function(data) {
+    n_complete <- sum(!is.na(data$bill_length_mm) & !is.na(data$bill_depth_mm))
+    if (n_complete < 2) {
+        stop("Need at least 2 penguins with both bill measurements, but found ", n_complete, ".")
+    }
+    model <- lm(bill_depth_mm ~ bill_length_mm, data = data)
+    tibble(
+        slope = coef(model)[["bill_length_mm"]],
+        intercept = coef(model)[["(Intercept)"]]
+    )
+}
 
+fit_bill_model(by_file[["data/penguins/chinstrap_2008.csv"]])
+
+one_penguin <- tibble(bill_length_mm = c(40, NA), bill_depth_mm = c(18, 17))
+coef(lm(bill_depth_mm ~ bill_length_mm, data = one_penguin))
+```
 :::
 
 ## Finished? {.unnumbered}
