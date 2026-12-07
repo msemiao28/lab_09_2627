@@ -56,24 +56,39 @@ tibbles <- list(
 file_names <- c("numbers", "random", "penguins")
 ```
 
-- [ ] For each number in `numbers`, create a logical vector that is `TRUE` where the number is even and `FALSE` where it is odd.
-- [ ] For each number `<n>` in `numbers`, create a string that says "Value: <n>".
+- [x] For each number in `numbers`, create a logical vector that is `TRUE` where the number is even and `FALSE` where it is odd.
+- [x] For each number `<n>` in `numbers`, create a string that says "Value: <n>".
 
 ::: {.solution}
+```{r}
+evens = map_lgl(numbers, \(v) v%%2 == 0)
+evens
 
+values = map_chr(numbers, ~paste0("Value: ", .x))
+values
+```
 :::
 
-- [ ] Rewrite your answers to the last two questions without using `map`. Why is `map` unnecessary here, when it was needed to calculate the mean of each vector in `list_of_vectors` in the lab?
+- [x] Rewrite your answers to the last two questions without using `map`. Why is `map` unnecessary here, when it was needed to calculate the mean of each vector in `list_of_vectors` in the lab?
 
 ::: {.solution}
-
+```{r}
+numbers%%2 == 0
+paste0("Value: ", numbers)
+```
+%%, == and paste0() are all vectorised, so they work on all the elements at once and return a vector of results. Given a list of vectors, mean() can't compute the mean of each one so we have to use map.
+Mapping is for functions that work on one element at a time.
 :::
 
-- [ ] For each `<name>` in `people` and each `<greeting>` in `greetings`, create a string that says `<greeting> <name>`.
-- [ ] Write each `tibble` in `tibbles` to a file with the corresponding name in `file_names` in the directory `results/`. (*Hint*: use the function `write_csv`, and look up `walk2()`.)
+- [x] For each `<name>` in `people` and each `<greeting>` in `greetings`, create a string that says `<greeting> <name>`.
+- [x] Write each `tibble` in `tibbles` to a file with the corresponding name in `file_names` in the directory `results/`. (*Hint*: use the function `write_csv`, and look up `walk2()`.)
 
 ::: {.solution}
+```{r}
+map2_chr(people, greetings, ~paste(.y , .x))
 
+walk2(tibbles, file_names, ~write_csv(.x, paste0("results/", .y, ".csv")))
+```
 :::
 
 ### Task 2: `reduce`
@@ -91,24 +106,44 @@ functions <- list(
 daily_returns <- rnorm(365, mean = 0.001, sd = 0.01)
 ```
 
-- [ ] Compute the sum and product of `numbers`.
-- [ ] Apply the composition of all functions in the list `functions` to a starting number. *Hint:* use the `.init` argument of `reduce`.
-- [ ] The `daily_returns` vector holds one year of daily changes in the value of an investment portfolio, as proportions: a value of `0.01` means the portfolio rose by 1% that day. Assuming all the returns are reinvested and we start with £100, calculate the portfolio value after one year.
+- [x] Compute the sum and product of `numbers`.
+- [x] Apply the composition of all functions in the list `functions` to a starting number. *Hint:* use the `.init` argument of `reduce`.
+- [x] The `daily_returns` vector holds one year of daily changes in the value of an investment portfolio, as proportions: a value of `0.01` means the portfolio rose by 1% that day. Assuming all the returns are reinvested and we start with £100, calculate the portfolio value after one year.
 
 ::: {.solution}
+```{r}
+sum_num = reduce(numbers, `+`)
+prod_num = reduce(numbers, `*`)
+sum_num
+prod_num
 
+reduce(functions, \(x,f) f(x), .init = 1)
+
+reduce(daily_returns, \(value, r) value*(1+r), .init = 100)
+```
 :::
 
 - [ ] The portfolio value after one year can also be calculated in a single line, without `reduce`. How? Which version would you use, and why?
 
 ::: {.solution}
-
+```{r}
+value_prod <- 100 * prod(1 + daily_returns)
+value_prod
+```
 :::
 
 - [ ] **Extension:** Look up the function `accumulate()`. Use it to calculate the value of the portfolio at the end of every day, and plot it. When was the portfolio worth least?
 
 ::: {.solution}
+```{r}
+portfolio <- tibble(
+    day = 0:365,
+    value = accumulate(daily_returns, \(value, r) value * (1 + r), .init = 100)
+)
+ggplot(portfolio, aes(x = day, y = value)) +geom_point()
+portfolio |> filter(value == min(value))
 
+```
 :::
 
 ### Task 3: One Line or Three?
@@ -118,7 +153,23 @@ This task follows on from Task 1 of the lab, where you fitted a separate line of
 - [ ] Use `fit_bill_model()` to fit a single line to all the penguins at once, ignoring species. Compare its slope with the slopes for each species. What is going on? Draw a plot to find out. (*Hint*: `geom_smooth(method = "lm")` adds a fitted straight line to a scatter plot.)
 
 ::: {.solution}
+```{r}
+fit_bill_model(penguins) #all penguins
 
+split(penguins, penguins$species) |>
+    map(fit_bill_model) |>
+    list_rbind(names_to = "species") #for each species
+
+ggplot(penguins, aes(x = bill_length_mm, y= bill_depth_mm)) + geom_point(aes(colour = species)) + 
+  geom_smooth(aes(colour = species), method = "lm", se = FALSE) +
+  geom_smooth(method = "lm", se = FALSE, colour = "black", linetype = "dashed") +
+  labs(
+        x = "Bill length (mm)",
+        y = "Bill depth (mm)",
+        colour = "Species",
+        title = "Bill depth against bill length, by species (solid) and overall (dashed)" )
+```
+This is an example of Simpson's paradox, a trend that appears in each group disappears or is reversed when groups are combined
 :::
 
 ### Task 4: Pure Functions
@@ -157,13 +208,30 @@ save_summary <- function(data, path) {
 - [ ] Rewrite `is_heavy` so that it is pure.
 
 ::: {.solution}
+`to_kg` is pure, it depends only on mass_g, nothing else changes
+`is_heavy` relies on nobody changing the threshold so it is impure
+`count_rows` is NOT pure, calling it changes the variable counter n_calls
+`add_noise` is impure because it generates random numbers, does not give same result each time for same argument
+`drop_missing` is pure - result depends only on args and has no side effects
+`save_summary` is NOT pure - writing a file is a side effect
 
+```{r}
+is_heavy <- function(mass_g) {mass_g > 4000}
+```
 :::
 
 - [ ] **Extension:** Rewrite `save_summary` as a pure function that computes the summary, and a separate step that writes it to a file. Why is this split easier to test?
 
 ::: {.solution}
-
+```{r}
+result = function(data) {
+  data |> summarise(n = n(), mean_mass = mean(body_mass_g, na.rm = TRUE))
+}
+mass_summary <- result(penguins)
+write_csv(mass_summary, "results/mass_summary.csv")
+mass_summary
+```
+this split is easier to test because we can test the inputs of the mean mass result function before we write csv, thus saving memory space from not needing to write new files every time. Notes recommend keeping side effects in one place and doing everything else by pure functions.
 :::
 
 ### Task 5: Testing `fit_bill_model()`
@@ -173,13 +241,48 @@ This task follows on from Task 2 of the lab, where you made `fit_bill_model()` c
 - [ ] Write a function `check_bill_model()` that tests `fit_bill_model()`, in the style of `check_distance()` in the Week 9 notes. Include at least one test where you know the right answer, and one test that bad data are rejected with an error. (*Hint*: make up a tiny tibble whose points lie exactly on a line you choose.)
 
 ::: {.solution}
-
+```{r}
+check_bill_model = function(fit_fn) { 
+  #points exactly on line with slope 2 intercept 1
+  on_line <- tibble(bill_length_mm = c(1,2,3), bill_depth_mm = c(3,5,7))
+  result <- fit_fn(on_line)
+  stopifnot(isTRUE(all.equal(result$slope, 2)))
+  stopifnot(isTRUE(all.equal(result$intercept, 1)))
+  #single complete penguin not enough to fit a line
+  one_penguin <- tibble(bill_length_mm = c(40, NA), bill_depth_mm = c(18,17))
+  result <- try(fit_fn(one_penguin), silent = TRUE)
+  stopifnot(inherits(result, "try-error"))
+  "All tests passed."
+}
+check_bill_model(fit_bill_model)
+```
 :::
 
 - [ ] **Extension:** Document `fit_bill_model()` with a roxygen comment. Then move it into a file `R/models.R`, and load it into your Quarto document with `source()`.
 
 ::: {.solution}
-
+```{r}
+#' Fit a straight line of bill depth against bill length
+#'
+#' Fits a linear regression of bill depth on bill length, and returns
+#' its slope and intercept.
+#'
+#' @param data A data frame with columns bill_length_mm and bill_depth_mm
+#' @return A one-row tibble with columns slope and intercept
+#' @examples
+#' fit_bill_model(penguins)
+fit_bill_model <- function(data) {
+    n_complete <- sum(!is.na(data$bill_length_mm) & !is.na(data$bill_depth_mm))
+    if (n_complete < 2) {
+        stop("Need at least 2 penguins with both bill measurements, but found ", n_complete, ".")
+    }
+    model <- lm(bill_depth_mm ~ bill_length_mm, data = data)
+    tibble(
+        slope = coef(model)[["bill_length_mm"]],
+        intercept = coef(model)[["(Intercept)"]]
+    )
+}
+```
 :::
 
 ### Task 6: A Folder That Isn't There
@@ -189,7 +292,30 @@ This task follows on from Task 2 of the lab, and also uses the defensive checks 
 - [ ] Write a function `read_penguin_folder(path)` that reads every CSV file in the folder `path` into a single tibble, with a column recording which file each row came from. Then try it with a misspelt folder name, such as `"data/pengiuns"`. What happens, and why is it dangerous? Change your function so that it fails fast.
 
 ::: {.solution}
+```{r}
+read_penguin_folder <- function(path) {
+    list.files(path, pattern = "\\.csv$", full.names = TRUE) |>
+        set_names() |>
+        map(read_csv) |>
+        list_rbind(names_to = "file")
+}
 
+read_penguin_folder("data/penguins") |> nrow()
+
+read_penguin_folder("data/pengiuns")
+read_penguin_folder("data/pengiuns") |> count(species)
+
+read_penguin_folder <- function(path) {
+    files <- list.files(path, pattern = "\\.csv$", full.names = TRUE)
+    if (length(files) == 0) {
+        stop("No CSV files found in '", path, "'. Is the folder name right?")
+    }
+    files |>
+        set_names() |>
+        map(read_csv) |>
+        list_rbind(names_to = "file")
+}
+```
 :::
 
 ### Task 7: Reporting Failures
@@ -199,7 +325,21 @@ This task follows on from Task 2 of the lab, where you used `possibly()` to skip
 - [ ] `possibly()` skips failures silently. Instead, use `tryCatch()` to fit `fit_bill_model()` to each file in `by_file`, so that each file that can't be fitted is skipped with a message saying which file it was and what went wrong. Combine the results for the other files into a single tibble.
 
 ::: {.solution}
+```{r}
+fit_or_report <- function(data, file) {
+    tryCatch(
+        fit_bill_model(data),
+        error = function(e) {
+            message("Skipping ", file, ": ", conditionMessage(e))
+            NULL
+        }
+    )
+}
 
+file_fits <- map2(by_file, names(by_file), fit_or_report)
+
+file_fits |> compact() |> list_rbind(names_to = "file")
+```
 :::
 
 ### Task 8: Has Anything Changed?
@@ -209,5 +349,22 @@ This task follows on from Task 2 of the lab.
 - [ ] Using the per-file results from the lab, compare the slopes for each species across the three years. Has the relationship between bill length and bill depth changed over time for any species? What would you conclude, and how confident are you?
 
 ::: {.solution}
+```{r}
+fit_or_null <- possibly(fit_bill_model, otherwise = NULL)
 
+slopes <- by_file |>
+    map(fit_or_null) |>
+    compact() |>
+    list_rbind(names_to = "file")
+
+n_complete <- by_file |>
+    map_int(\(df) sum(!is.na(df$bill_length_mm) & !is.na(df$bill_depth_mm)))
+
+slopes |>
+    mutate(n = n_complete[file]) |>
+    select(file, slope, n)
+```
+The slopes do differ between years: the Chinstrap slope is 0.15 in 2007 and 0.20 in 2009, and the Adelie slope varies between 0.16 and 0.22. But each slope is estimated from only 24 to 52 penguins, so we should expect it to vary from year to year by chance, even if nothing has changed. The change in the Chinstrap slope (0.05) is no bigger than the change in the Adelie slope between 2008 and 2009, which is based on twice as many penguins, and there is no consistent direction: the Adelie and Gentoo slopes go up and down from year to year, and for Chinstraps we only have two years. So there is no convincing evidence of a change, and we should not be confident in any.
+
+To be more definite, we would need to know how much each slope could vary by chance alone, for example from its standard error or a confidence interval, which is beyond this course. Even then, three years is a very short time over which to detect a change.
 :::
